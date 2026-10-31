@@ -26,6 +26,7 @@ This mod includes the following server commands:
 
 And one client command:
 - /rmlist - loaded models; /rmlist 'model' - animations of that model.
+- /rmlocal ... - the same `set` / `animlist` / `clear` as /runemodels, but only you see the result: works on any server, without permissions, on the entity under your crosshair (or on yourself)
 
 `set model` and `set texture` keep the animation set already given to the entity; `set 'name'` brings back the model's own animations; `clear` removes everything.
 The commands only write entity tags (`runemodels.<name>`, `runemodels.model.<x>`, `runemodels.texture.<y>`, `runemodels.set.<s>`), so the same tags can also be given with `/tag`.

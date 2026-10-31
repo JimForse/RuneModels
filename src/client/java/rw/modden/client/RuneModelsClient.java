@@ -14,6 +14,7 @@ public class RuneModelsClient implements ClientModInitializer {
 		Paths.prepareIfDefault();
 		ClientNetwork.init();
 		ListCommand.register();
+		LocalCommand.register();
 		AnimationSetsLoader.register();
 		// Profiles stay: the player's own entity is unloaded and created again with the same id when changing dimension
 		ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
