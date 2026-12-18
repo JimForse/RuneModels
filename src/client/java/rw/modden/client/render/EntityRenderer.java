@@ -64,6 +64,12 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
         return vanilla(entity).getPositionOffset(entity, tickDelta);
     }
 
+    /** Whether to show the name at all, decided by vanilla: GeckoLib applies the team rules to the player's own name too */
+    @Override
+    public boolean hasLabel(Entity entity) {
+        return ((RendererInvokers.Base) vanilla(entity)).runemodels$hasLabel(entity);
+    }
+
     /** The name the vanilla way: for players it also shows the scoreboard line under the name */
     @Override
     protected void renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices, VertexConsumerProvider buffers, int light, float tickDelta) {
