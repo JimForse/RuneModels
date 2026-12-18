@@ -23,6 +23,7 @@ public final class RendererInvokers {
     public interface Base {
         @Accessor("shadowRadius") float runemodels$getShadowRadius();
         @Accessor("shadowOpacity") float runemodels$getShadowOpacity();
+        @Invoker("hasLabel") boolean runemodels$hasLabel(Entity entity);
         @Invoker("renderLabelIfPresent") void runemodels$renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices,
                                                                               VertexConsumerProvider buffers, int light);
     }

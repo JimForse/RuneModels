@@ -2,6 +2,7 @@ package rw.modden.client.render;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Frustum;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -61,6 +62,21 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
     public Vec3d getPositionOffset(Entity entity, float tickDelta) {
         return vanilla(entity).getPositionOffset(entity, tickDelta);
     }
+
+    /** Whether to show the name at all, decided by vanilla: GeckoLib applies the team rules to the player's own name too */
+    @Override
+    public boolean hasLabel(Entity entity) {
+        return ((RendererInvokers.Base) vanilla(entity)).runemodels$hasLabel(entity);
+    }
+
+    /**
+     * GeckoLib 4.7 draws the name here, still in the model's scaled space, and once more in renderFinal:
+     * this call only existed for the name, so the name is drawn once, by renderFinal
+     */
+    @Override
+    public void postRender(MatrixStack matrices, Animatable animatable, BakedGeoModel model, VertexConsumerProvider buffers,
+                           VertexConsumer buffer, boolean isReRender, float tickDelta, int light, int overlay,
+                           float red, float green, float blue, float alpha) {}
 
     /** The name the vanilla way: for players it also shows the scoreboard line under the name */
     @Override
