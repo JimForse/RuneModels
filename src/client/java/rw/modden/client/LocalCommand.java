@@ -10,6 +10,7 @@ import net.minecraft.text.Text;
 import rw.modden.client.api.ClientApi;
 import rw.modden.profile.AnimationSets;
 import rw.modden.profile.Profile;
+import rw.modden.profile.SuggestionLists;
 
 import java.util.function.Predicate;
 
@@ -29,13 +30,13 @@ public final class LocalCommand {
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((d, r) -> d.register(literal("rmlocal")
                 .then(literal("set")
-                        .then(literal("model").then(argument("model", string())
+                        .then(literal("model").then(argument("model", string()).suggests((c, b) -> CommandSource.suggestMatching(CommandSuggestions.models(), b))
                                 .executes(c -> apply(c, e -> ClientApi.setModel(e, getString(c, "model"))))
-                                .then(argument("texture", string())
+                                .then(argument("texture", string()).suggests((c, b) -> CommandSource.suggestMatching(CommandSuggestions.textures(), b))
                                         .executes(c -> apply(c, e -> ClientApi.setModel(e, getString(c, "model"), getString(c, "texture")))))))
-                        .then(literal("texture").then(argument("texture", string())
+                        .then(literal("texture").then(argument("texture", string()).suggests((c, b) -> CommandSource.suggestMatching(CommandSuggestions.textures(), b))
                                 .executes(c -> apply(c, e -> ClientApi.setTexture(e, getString(c, "texture"))))))
-                        .then(argument("name", string())
+                        .then(argument("name", string()).suggests((c, b) -> CommandSource.suggestMatching(SuggestionLists.names.get(), b))
                                 .executes(c -> apply(c, e -> ClientApi.apply(e, getString(c, "name"))))))
                 .then(literal("animlist")
                         .then(literal("set").then(argument("set", word())

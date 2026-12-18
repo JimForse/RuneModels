@@ -16,6 +16,7 @@ import rw.modden.profile.AnimationSets;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
 import rw.modden.profile.ProfileTags;
+import rw.modden.profile.SuggestionLists;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.string;
@@ -35,6 +36,15 @@ public final class Commands {
     /** Computed on the client from its own animation_sets.json, so it also works on a dedicated server */
     private static final SuggestionProvider<ServerCommandSource> ANIMATION_SETS = SuggestionProviders.register(
             RuneModels.id("animation_sets"), (c, builder) -> CommandSource.suggestMatching(AnimationSets.names(), builder));
+    // The same trick for files: the client fills in the lists (SuggestionLists) and shows the suggestions itself
+    private static final SuggestionProvider<ServerCommandSource> NAMES = SuggestionProviders.register(
+            RuneModels.id("names"), (c, builder) -> CommandSource.suggestMatching(SuggestionLists.names.get(), builder));
+    private static final SuggestionProvider<ServerCommandSource> MODELS = SuggestionProviders.register(
+            RuneModels.id("models"), (c, builder) -> CommandSource.suggestMatching(SuggestionLists.models.get(), builder));
+    private static final SuggestionProvider<ServerCommandSource> TEXTURES = SuggestionProviders.register(
+            RuneModels.id("textures"), (c, builder) -> CommandSource.suggestMatching(SuggestionLists.textures.get(), builder));
+    private static final SuggestionProvider<ServerCommandSource> ANIMATIONS = SuggestionProviders.register(
+            RuneModels.id("animations"), (c, builder) -> CommandSource.suggestMatching(SuggestionLists.animations.get(), builder));
 
     private Commands() {}
 
@@ -42,11 +52,11 @@ public final class Commands {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> dispatcher.register(
                 literal("runemodels").requires(s -> s.hasPermissionLevel(2))
                         .then(literal("set").then(argument("targets", entities())
-                                .then(literal("model").then(argument("model", string())
+                                .then(literal("model").then(argument("model", string()).suggests(MODELS)
                                         .executes(c -> model(c, false))
-                                        .then(argument("texture", string()).executes(c -> model(c, true)))))
-                                .then(literal("texture").then(argument("texture", string()).executes(Commands::texture)))
-                                .then(argument("name", string()).executes(Commands::name))))
+                                        .then(argument("texture", string()).suggests(TEXTURES).executes(c -> model(c, true)))))
+                                .then(literal("texture").then(argument("texture", string()).suggests(TEXTURES).executes(Commands::texture)))
+                                .then(argument("name", string()).suggests(NAMES).executes(Commands::name))))
                         .then(literal("animlist")
                                 .then(literal("set").then(argument("targets", entities())
                                         .then(argument("set", word()).suggests(ANIMATION_SETS)
@@ -55,7 +65,7 @@ public final class Commands {
                                         .executes(c -> animations(c, Profile.NO_ANIMATIONS)))))
                         .then(literal("clear").then(argument("targets", entities()).executes(Commands::clear)))
                         .then(literal("play").then(argument("targets", entities())
-                                .then(argument("animation", string())
+                                .then(argument("animation", string()).suggests(ANIMATIONS)
                                         .executes(c -> play(c, PlayMode.FILE))
                                         .then(literal("loop").executes(c -> play(c, PlayMode.LOOP)))
                                         .then(literal("once").executes(c -> play(c, PlayMode.ONCE)))
