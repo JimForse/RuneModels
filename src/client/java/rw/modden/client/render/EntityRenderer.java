@@ -2,6 +2,7 @@ package rw.modden.client.render;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Frustum;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -10,6 +11,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import rw.modden.client.mixin.RendererInvokers;
@@ -17,7 +19,7 @@ import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.core.object.Color;
+import software.bernie.geckolib.util.Color;
 import software.bernie.geckolib.loading.json.raw.ModelProperties;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 
@@ -64,8 +66,19 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
 
     /** The name the vanilla way: for players it also shows the scoreboard line under the name */
     @Override
-    protected void renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices, VertexConsumerProvider buffers, int light) {
-        ((RendererInvokers.Base) vanilla(entity)).runemodels$renderLabelIfPresent(entity, text, matrices, buffers, light);
+    protected void renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices, VertexConsumerProvider buffers, int light, float tickDelta) {
+        ((RendererInvokers.Base) vanilla(entity)).runemodels$renderLabelIfPresent(entity, text, matrices, buffers, light, tickDelta);
+    }
+
+    /**
+     * GeckoLib draws nothing at all for an entity that is invisible to the viewer, armor and held items included.
+     * Vanilla still draws those, so the model keeps its normal render type and only turns transparent (getRenderColor)
+     */
+    @Override
+    public RenderLayer getRenderType(Animatable animatable, Identifier texture, VertexConsumerProvider buffers, float tickDelta) {
+        PlayerEntity viewer = MinecraftClient.getInstance().player;
+        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return getGeoModel().getRenderType(animatable, texture);
+        return super.getRenderType(animatable, texture, buffers, tickDelta);
     }
 
     /**
@@ -81,10 +94,10 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
 
     /** Vanilla whole-body rotation instead of GeckoLib's: it also knows elytra flight, swimming and mob-specific poses */
     @Override
-    protected void applyRotations(Animatable animatable, MatrixStack matrices, float ageInTicks, float rotationYaw, float tickDelta) {
+    protected void applyRotations(Animatable animatable, MatrixStack matrices, float ageInTicks, float rotationYaw, float tickDelta, float scale) {
         if (currentEntity instanceof LivingEntity living && vanilla(living) instanceof LivingEntityRenderer<?, ?> renderer)
-            ((RendererInvokers.Living) renderer).runemodels$setupTransforms(living, matrices, ageInTicks, rotationYaw, tickDelta);
-        else super.applyRotations(animatable, matrices, ageInTicks, rotationYaw, tickDelta);
+            ((RendererInvokers.Living) renderer).runemodels$setupTransforms(living, matrices, ageInTicks, rotationYaw, tickDelta, scale);
+        else super.applyRotations(animatable, matrices, ageInTicks, rotationYaw, tickDelta, scale);
     }
 
     /** The same size as the vanilla entity: players are drawn at 15/16, some babies are smaller, ghasts are bigger... */

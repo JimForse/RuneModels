@@ -15,7 +15,7 @@ import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.core.state.BoneSnapshot;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
 
 /** Draws the arm bone of the profile's geo model in place of the vanilla first-person arm */
 public final class FirstPersonArm {
@@ -66,7 +66,7 @@ public final class FirstPersonArm {
 
         for (GeoCube cube: bone.getCubes()) {
             matrices.push();
-            renderer.renderCube(matrices, cube, buffer, light, OverlayTexture.DEFAULT_UV, 1, 1, 1, 1);
+            renderer.renderCube(matrices, cube, buffer, light, OverlayTexture.DEFAULT_UV, 0xFFFFFFFF);
             matrices.pop();
         }
         for (GeoBone child: bone.getChildBones()) renderAtRest(renderer, child, matrices, buffer, light);

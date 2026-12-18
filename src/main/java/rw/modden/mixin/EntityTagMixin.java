@@ -17,7 +17,7 @@ public abstract class EntityTagMixin {
         }
     }
 
-    @Inject(method = "removeScoreboardTag", at = @At("RETURN"))
+    @Inject(method = "removeCommandTag", at = @At("RETURN"))
     private void runemodels$removed(String tag, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && tag.startsWith(ProfileTags.PREFIX)) {
             ProfileSync.onTagsChanged((Entity) (Object) this);

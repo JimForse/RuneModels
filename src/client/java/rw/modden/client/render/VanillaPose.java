@@ -19,7 +19,7 @@ import rw.modden.RuneModels;
 import rw.modden.client.mixin.RendererInvokers;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.core.state.BoneSnapshot;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
 
 import java.util.ArrayList;
 import java.util.HashSet;

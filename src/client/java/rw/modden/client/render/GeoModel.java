@@ -5,7 +5,7 @@ import net.minecraft.util.Identifier;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
 import software.bernie.geckolib.constant.DataTickets;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimationState;
 
 public class GeoModel extends software.bernie.geckolib.model.GeoModel<Animatable> {
     private Profile current = Profile.EMPTY;

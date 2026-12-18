@@ -1,6 +1,8 @@
 package rw.modden.client.resource;
 
 import net.minecraft.resource.DirectoryResourcePack;
+import net.minecraft.resource.ResourcePackInfo;
+import net.minecraft.resource.ResourcePackPosition;
 import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.resource.ResourcePackSource;
 import net.minecraft.resource.ResourceType;
@@ -10,6 +12,7 @@ import rw.modden.api.Paths;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public class ResourcePackProvider implements net.minecraft.resource.ResourcePackProvider {
@@ -26,13 +29,10 @@ public class ResourcePackProvider implements net.minecraft.resource.ResourcePack
         }
 
         ResourcePackProfile profile = ResourcePackProfile.create(
-                PACK_ID,
-                Text.literal("RuneModels external assets"),
-                true,
-                name -> new DirectoryResourcePack(name, root, true),
+                new ResourcePackInfo(PACK_ID, Text.literal("RuneModels external assets"), ResourcePackSource.BUILTIN, Optional.empty()),
+                new DirectoryResourcePack.DirectoryBackedFactory(root),
                 ResourceType.CLIENT_RESOURCES,
-                ResourcePackProfile.InsertionPosition.TOP,
-                ResourcePackSource.BUILTIN
+                new ResourcePackPosition(true, ResourcePackProfile.InsertionPosition.TOP, false)
         );
 
         if (profile == null) {

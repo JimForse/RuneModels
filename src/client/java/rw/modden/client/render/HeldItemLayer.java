@@ -13,7 +13,7 @@ import net.minecraft.util.math.RotationAxis;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 /** Items in the hands of a geo model: drawn on the arm bones the same way vanilla draws them on the arms */
 public class HeldItemLayer extends GeoRenderLayer<Animatable> {
@@ -36,7 +36,7 @@ public class HeldItemLayer extends GeoRenderLayer<Animatable> {
         boolean itemBone = Bones.is(bone, Bones.RIGHT_ITEM) || Bones.is(bone, Bones.LEFT_ITEM);
 
         matrices.push();
-        RenderUtils.translateToPivotPoint(matrices, bone);
+        RenderUtil.translateToPivotPoint(matrices, bone);
         matrices.scale(-1, -1, 1);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-90));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180));

@@ -24,7 +24,7 @@ public final class RendererInvokers {
         @Accessor("shadowRadius") float runemodels$getShadowRadius();
         @Accessor("shadowOpacity") float runemodels$getShadowOpacity();
         @Invoker("renderLabelIfPresent") void runemodels$renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices,
-                                                                              VertexConsumerProvider buffers, int light);
+                                                                              VertexConsumerProvider buffers, int light, float tickDelta);
     }
 
     @Mixin(LivingEntityRenderer.class)
@@ -32,7 +32,7 @@ public final class RendererInvokers {
         @Invoker("getHandSwingProgress") float runemodels$getHandSwingProgress(LivingEntity entity, float tickDelta);
         @Invoker("getAnimationProgress") float runemodels$getAnimationProgress(LivingEntity entity, float tickDelta);
         @Invoker("scale") void runemodels$scale(LivingEntity entity, MatrixStack matrices, float tickDelta);
-        @Invoker("setupTransforms") void runemodels$setupTransforms(LivingEntity entity, MatrixStack matrices, float animationProgress, float bodyYaw, float tickDelta);
+        @Invoker("setupTransforms") void runemodels$setupTransforms(LivingEntity entity, MatrixStack matrices, float animationProgress, float bodyYaw, float tickDelta, float scale);
     }
 
     @Mixin(PlayerEntityRenderer.class)

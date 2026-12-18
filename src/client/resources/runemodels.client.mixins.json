@@ -6,7 +6,6 @@
 		"ResourcePackManagerMixin",
 		"EntityRenderersMixin",
 		"EntityRenderDispatcherMixin",
-		"GeoReplacedEntityRendererMixin",
 		"LivingEntityRendererMixin",
 		"PlayerEntityRendererMixin",
 		"ModelPartMixin",

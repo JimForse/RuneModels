@@ -44,7 +44,7 @@ public final class ProfileTags {
     /** Replaces all profile tags. Must be called within ProfileSync.silently(...) */
     public static void write(Entity entity, Profile p) {
         for (String tag: new ArrayList<>(entity.getCommandTags())) {
-            if (tag.startsWith(PREFIX)) entity.removeScoreboardTag(tag);
+            if (tag.startsWith(PREFIX)) entity.removeCommandTag(tag);
         }
         if (p == null) return;
         if (p.name() != null) entity.addCommandTag(PREFIX + encode(p.name()));

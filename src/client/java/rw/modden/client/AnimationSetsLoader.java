@@ -30,7 +30,7 @@ public final class AnimationSetsLoader implements SimpleSynchronousResourceReloa
     }
     @Override
     public Identifier getFabricId() {
-        return new Identifier(RuneModels.MOD_ID, "animation_sets");
+        return RuneModels.id("animation_sets");
     }
     @Override
     public void reload(ResourceManager manager) {

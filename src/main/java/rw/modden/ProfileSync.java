@@ -2,15 +2,13 @@ package rw.modden;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
 import rw.modden.api.PlayMode;
 import rw.modden.profile.ProfileTags;
 import rw.modden.profile.Profile;
@@ -20,13 +18,13 @@ import java.util.List;
 /** Sending profiles and playback commands to clients
  *  like a ServerNetworking, yeah */
 public final class ProfileSync {
-    public static final Identifier PROFILE = RuneModels.id("profile");
-    public static final Identifier PLAY = RuneModels.id("play");
     private static boolean silent;
 
     private ProfileSync() {}
 
     public static void init() {
+        PayloadTypeRegistry.playS2C().register(ProfilePayload.ID, ProfilePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(PlayPayload.ID, PlayPayload.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
             Profile profile = ProfileTags.read(entity);
             if (profile != null) sendProfile(player, entity, profile);
@@ -37,7 +35,7 @@ public final class ProfileSync {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> syncSelf(handler.player));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> syncSelf(newPlayer));
         S2CPlayChannelEvents.REGISTER.register((handler, sender, server, channels) -> {
-            if (channels.contains(PROFILE)) server.execute(() -> syncAll(handler.player));
+            if (channels.contains(ProfilePayload.ID.id())) server.execute(() -> syncAll(handler.player));
         });
     }
 
@@ -76,26 +74,17 @@ public final class ProfileSync {
     /** mode == null means "stop" */
     public static void sendPlay(Entity entity, String animation, PlayMode mode) {
         for (ServerPlayerEntity player: audience(entity)) {
-            if (!ServerPlayNetworking.canSend(player, PLAY)) continue;
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeVarInt(entity.getId());
-            buf.writeString(animation == null?"":animation);
-            buf.writeVarInt(mode == null?-1:mode.ordinal());
-            ServerPlayNetworking.send(player, PLAY, buf);
+            if (!ServerPlayNetworking.canSend(player, PlayPayload.ID)) continue;
+            ServerPlayNetworking.send(player, new PlayPayload(entity.getId(), animation == null?"":animation, mode == null?-1:mode.ordinal()));
         }
     }
 
     /** profile == null means "remove the profile" */
     private static void sendProfile(ServerPlayerEntity player, Entity entity, Profile profile) {
-        if (!ServerPlayNetworking.canSend(player, PROFILE)) return;
+        if (!ServerPlayNetworking.canSend(player, ProfilePayload.ID)) return;
         Profile p = profile == null?Profile.EMPTY:profile;
-        PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeVarInt(entity.getId());
-        buf.writeString(orEmpty(p.name()));
-        buf.writeString(orEmpty(p.model()));
-        buf.writeString(orEmpty(p.texture()));
-        buf.writeString(orEmpty(p.animations()));
-        ServerPlayNetworking.send(player, PROFILE, buf);
+        ServerPlayNetworking.send(player, new ProfilePayload(entity.getId(), orEmpty(p.name()), orEmpty(p.model()),
+                orEmpty(p.texture()), orEmpty(p.animations())));
     }
 
     private static String orEmpty(String s) { return s == null?"":s; }

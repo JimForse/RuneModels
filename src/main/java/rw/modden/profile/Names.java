@@ -20,6 +20,6 @@ public final class Names {
 
     private static Identifier build(String name, String prefix, String suffix) {
         Identifier id = parse(name);
-        return id == null?null:new Identifier(id.getNamespace(), prefix + id.getPath() + suffix);
+        return id == null?null:Identifier.of(id.getNamespace(), prefix + id.getPath() + suffix);
     }
 }

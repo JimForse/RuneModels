@@ -1,6 +1,5 @@
 package rw.modden.client.render;
 
-import com.mojang.authlib.GameProfile;
 import net.minecraft.block.AbstractSkullBlock;
 import net.minecraft.block.SkullBlock;
 import net.minecraft.client.MinecraftClient;
@@ -15,7 +14,6 @@ import net.minecraft.client.render.block.entity.SkullBlockEntityModel;
 import net.minecraft.client.render.block.entity.SkullBlockEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.render.entity.PlayerModelPart;
 import net.minecraft.client.render.entity.feature.HeadFeatureRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.ElytraEntityModel;
@@ -24,19 +22,24 @@ import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.DyedColorComponent;
+import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.item.ArmorItem;
+import net.minecraft.item.ArmorMaterial;
 import net.minecraft.item.BlockItem;
-import net.minecraft.item.DyeableArmorItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.trim.ArmorTrim;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Vector3f;
@@ -45,15 +48,13 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** Vanilla armor on the bones of a geo model: each piece is fitted to the cubes of the bone with the same name */
 public class ArmorLayer extends GeoRenderLayer<Animatable> {
-    private static final Map<String, Identifier> TEXTURES = new ConcurrentHashMap<>();
-    private static final Identifier ELYTRA = new Identifier("textures/entity/elytra.png");
+    private static final Identifier ELYTRA = Identifier.ofVanilla("textures/entity/elytra.png");
     private final EntityRenderer entityRenderer;
     private final BipedEntityModel<LivingEntity> inner, outer;
     private final SpriteAtlasTexture trims;
@@ -114,7 +115,10 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
         ItemStack stack = entity.getEquippedStack(slot);
         if (!(stack.getItem() instanceof ArmorItem armor) || armor.getSlotType() != slot) return;
         boolean legs = slot == EquipmentSlot.LEGS;
-        ArmorTrim trim = ArmorTrim.getTrim(entity.getWorld().getRegistryManager(), stack).orElse(null);
+        RegistryEntry<ArmorMaterial> material = armor.getMaterial();
+        // The same default as vanilla: undyed leather keeps its brown color
+        int dye = stack.isIn(ItemTags.DYEABLE)?ColorHelper.Argb.fullAlpha(DyedColorComponent.getColor(stack, -6265536)):-1;
+        ArmorTrim trim = stack.get(DataComponentTypes.TRIM);
 
         matrices.push();
         fit(matrices, bone, shape);
@@ -122,18 +126,14 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
             part.setPivot(0, 0, 0);
             part.setAngles(0, 0, 0);
             part.visible = true;
-            if (armor instanceof DyeableArmorItem dyeable) {
-                int color = dyeable.getColor(stack);
-                layer(part, matrices, buffers, light, texture(armor, legs, null),
-                        (color >> 16 & 255)/255f, (color >> 8 & 255)/255f, (color & 255)/255f);
-                layer(part, matrices, buffers, light, texture(armor, legs, "overlay"), 1, 1, 1);
-            } else {
-                layer(part, matrices, buffers, light, texture(armor, legs, null), 1, 1, 1);
+            for (ArmorMaterial.Layer layer: material.value().layers()) {
+                VertexConsumer consumer = buffers.getBuffer(RenderLayer.getArmorCutoutNoCull(layer.getTexture(legs)));
+                part.render(matrices, consumer, light, OverlayTexture.DEFAULT_UV, layer.isDyeable()?dye:-1);
             }
             if (trim != null) {
-                Sprite sprite = trims.getSprite(legs?trim.getLeggingsModelId(armor.getMaterial()):trim.getGenericModelId(armor.getMaterial()));
-                part.render(matrices, sprite.getTextureSpecificVertexConsumer(buffers.getBuffer(TexturedRenderLayers.getArmorTrims())),
-                        light, OverlayTexture.DEFAULT_UV);
+                Sprite sprite = trims.getSprite(legs?trim.getLeggingsModelId(material):trim.getGenericModelId(material));
+                VertexConsumer consumer = buffers.getBuffer(TexturedRenderLayers.getArmorTrims(trim.getPattern().value().decal()));
+                part.render(matrices, sprite.getTextureSpecificVertexConsumer(consumer), light, OverlayTexture.DEFAULT_UV);
             }
             if (stack.hasGlint()) part.render(matrices, buffers.getBuffer(RenderLayer.getArmorEntityGlint()), light, OverlayTexture.DEFAULT_UV);
         }
@@ -149,8 +149,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
         fit(matrices, bone, Shape.HEAD);
         if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof AbstractSkullBlock skull) {
             SkullBlock.SkullType type = skull.getSkullType();
-            NbtCompound nbt = stack.getNbt();
-            GameProfile owner = nbt != null && nbt.contains("SkullOwner", NbtElement.COMPOUND_TYPE)?NbtHelper.toGameProfile(nbt.getCompound("SkullOwner")):null;
+            ProfileComponent owner = stack.get(DataComponentTypes.PROFILE);
             float limbPos = (entity.getVehicle() instanceof LivingEntity vehicle?vehicle:entity).limbAnimator.getPos(tickDelta);
             matrices.scale(1.1875f, -1.1875f, -1.1875f);
             matrices.translate(-0.5, 0, -0.5);
@@ -174,16 +173,15 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
         matrices.translate(0, 0, 0.125f);
         elytra.child = false;
         elytra.setAngles(entity, 0, 0, 0, 0, 0);
-        VertexConsumer consumer = ItemRenderer.getArmorGlintConsumer(buffers, RenderLayer.getArmorCutoutNoCull(elytraTexture(entity)), false, stack.hasGlint());
-        elytra.render(matrices, consumer, light, OverlayTexture.DEFAULT_UV, 1, 1, 1, 1);
+        VertexConsumer consumer = ItemRenderer.getArmorGlintConsumer(buffers, RenderLayer.getArmorCutoutNoCull(elytraTexture(entity)), stack.hasGlint());
+        elytra.render(matrices, consumer, light, OverlayTexture.DEFAULT_UV);
         matrices.pop();
     }
 
     /** The player's cape on the body bone, swinging the way vanilla does it. Not drawn together with elytra, like in vanilla */
     private void cape(MatrixStack matrices, LivingEntity entity, GeoBone bone, VertexConsumerProvider buffers, int light, float tickDelta) {
-        if (!(entity instanceof AbstractClientPlayerEntity player) || !player.canRenderCapeTexture() || player.isInvisible()
-                || !player.isPartVisible(PlayerModelPart.CAPE) || player.getCapeTexture() == null
-                || player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA)) return;
+        if (!(entity instanceof AbstractClientPlayerEntity player) || player.isInvisible() || !player.isPartVisible(PlayerModelPart.CAPE)
+                || player.getSkinTextures().capeTexture() == null || player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA)) return;
         if (!(MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerEntityRenderer vanilla)) return;
 
         double dx = MathHelper.lerp(tickDelta, player.prevCapeX, player.capeX) - MathHelper.lerp(tickDelta, player.prevX, player.getX());
@@ -203,16 +201,16 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6 + back/2 + lift));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side/2));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180 - side/2));
-        vanilla.getModel().renderCape(matrices, buffers.getBuffer(RenderLayer.getEntitySolid(player.getCapeTexture())), light, OverlayTexture.DEFAULT_UV);
+        vanilla.getModel().renderCape(matrices, buffers.getBuffer(RenderLayer.getEntitySolid(player.getSkinTextures().capeTexture())), light, OverlayTexture.DEFAULT_UV);
         matrices.pop();
     }
 
     /** The player's own elytra or cape texture if there is one, otherwise the standard elytra */
     private static Identifier elytraTexture(LivingEntity entity) {
         if (entity instanceof AbstractClientPlayerEntity player) {
-            if (player.canRenderElytraTexture() && player.getElytraTexture() != null) return player.getElytraTexture();
-            if (player.canRenderCapeTexture() && player.getCapeTexture() != null && player.isPartVisible(PlayerModelPart.CAPE))
-                return player.getCapeTexture();
+            SkinTextures skin = player.getSkinTextures();
+            if (skin.elytraTexture() != null) return skin.elytraTexture();
+            if (skin.capeTexture() != null && player.isPartVisible(PlayerModelPart.CAPE)) return skin.capeTexture();
         }
         return ELYTRA;
     }
@@ -236,7 +234,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
             max.max(cubeMax.sub(inflate, inflate, inflate));
         }
         if (min.x > max.x) {
-            RenderUtils.translateToPivotPoint(matrices, bone);
+            RenderUtil.translateToPivotPoint(matrices, bone);
             matrices.scale(-1, -1, 1);
             return;
         }
@@ -244,20 +242,5 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
         matrices.scale(-1, -1, 1);
         matrices.scale((max.x - min.x)*16/shape.size.x, (max.y - min.y)*16/shape.size.y, (max.z - min.z)*16/shape.size.z);
         matrices.translate(-shape.center.x/16, -shape.center.y/16, -shape.center.z/16);
-    }
-
-    private static void layer(ModelPart part, MatrixStack matrices, VertexConsumerProvider buffers, int light,
-                              Identifier texture, float r, float g, float b) {
-        part.render(matrices, buffers.getBuffer(RenderLayer.getArmorCutoutNoCull(texture)), light, OverlayTexture.DEFAULT_UV, r, g, b, 1);
-    }
-
-    /** Vanilla armor texture. A material named "mymod:steel" is looked up in the "mymod" namespace */
-    private static Identifier texture(ArmorItem armor, boolean legs, String overlay) {
-        String key = armor.getMaterial().getName() + (legs?"_layer_2":"_layer_1") + (overlay == null?"":"_" + overlay);
-        return TEXTURES.computeIfAbsent(key, k -> {
-            int colon = k.indexOf(':');
-            String namespace = colon < 0?"minecraft":k.substring(0, colon);
-            return new Identifier(namespace, "textures/models/armor/" + k.substring(colon + 1) + ".png");
-        });
     }
 }
