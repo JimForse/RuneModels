@@ -171,7 +171,8 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
 
         matrices.push();
         fit(matrices, bone, Shape.BODY);
-        matrices.translate(0, 0, 0.125f);
+        // Vanilla puts the wings at the top of the body; on the geo body they look a pixel too high there
+        matrices.translate(0, 1/16f, 0.125f);
         elytra.child = false;
         elytra.setAngles(entity, 0, 0, 0, 0, 0);
         VertexConsumer consumer = ItemRenderer.getArmorGlintConsumer(buffers, RenderLayer.getArmorCutoutNoCull(elytraTexture(entity)), false, stack.hasGlint());
@@ -186,23 +187,14 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
                 || player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA)) return;
         if (!(MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerEntityRenderer vanilla)) return;
 
-        double dx = MathHelper.lerp(tickDelta, player.prevCapeX, player.capeX) - MathHelper.lerp(tickDelta, player.prevX, player.getX());
-        double dy = MathHelper.lerp(tickDelta, player.prevCapeY, player.capeY) - MathHelper.lerp(tickDelta, player.prevY, player.getY());
-        double dz = MathHelper.lerp(tickDelta, player.prevCapeZ, player.capeZ) - MathHelper.lerp(tickDelta, player.prevZ, player.getZ());
-        float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, player.prevBodyYaw, player.bodyYaw)*MathHelper.RADIANS_PER_DEGREE;
-        double sin = MathHelper.sin(bodyYaw), cos = -MathHelper.cos(bodyYaw);
-        float lift = MathHelper.clamp((float) dy*10, -6, 32);
-        float back = MathHelper.clamp((float) (dx*sin + dz*cos)*100, 0, 150);
-        float side = MathHelper.clamp((float) (dx*cos - dz*sin)*100, -20, 20);
-        float stride = MathHelper.lerp(tickDelta, player.prevStrideDistance, player.strideDistance);
-        lift += MathHelper.sin(MathHelper.lerp(tickDelta, player.prevHorizontalSpeed, player.horizontalSpeed)*6)*32*stride;
+        CapeSwing swing = CapeSwing.of(player, tickDelta);
 
         matrices.push();
         fit(matrices, bone, Shape.BODY);
         matrices.translate(0, 0, 0.125f);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6 + back/2 + lift));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side/2));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180 - side/2));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6 + swing.back()/2 + swing.lift()));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(swing.side()/2));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180 - swing.side()/2));
         vanilla.getModel().renderCape(matrices, buffers.getBuffer(RenderLayer.getEntitySolid(player.getCapeTexture())), light, OverlayTexture.DEFAULT_UV);
         matrices.pop();
     }

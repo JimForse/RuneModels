@@ -9,6 +9,7 @@ public final class Bones {
     public static final String RIGHT_ARM = "rightarm", LEFT_ARM = "leftarm";
     public static final String RIGHT_LEG = "rightleg", LEFT_LEG = "leftleg";
     public static final String RIGHT_ITEM = "rightitem", LEFT_ITEM = "leftitem";
+    public static final String CAPE = "cape", CLOAK = "cloak";
 
     private Bones() {}
 
