@@ -36,6 +36,7 @@ public final class VanillaPose {
     /** Bones moved by the current custom animation are skipped: the custom animation wins */
     @SuppressWarnings("unchecked")
     public static void apply(LivingEntity entity, float tickDelta, BakedGeoModel model, Set<String> animated) {
+        cape(entity, tickDelta, model, animated);
         if (FAILED.contains(entity.getType())) return;
         if (!(MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer<?, ?> renderer)) return;
         EntityModel<LivingEntity> vanilla = (EntityModel<LivingEntity>) renderer.getModel();
@@ -83,6 +84,24 @@ public final class VanillaPose {
     private static Arm swingArm(LivingEntity entity) {
         Arm main = entity.getMainArm();
         return entity.preferredHand == Hand.MAIN_HAND?main:main.getOpposite();
+    }
+
+    /**
+     * A cape bone of the model swings the way the vanilla cape does, unless a custom animation moves it itself.
+     * Vanilla axes have X and Y flipped compared to GeckoLib, as in copy()
+     */
+    private static void cape(LivingEntity entity, float tickDelta, BakedGeoModel model, Set<String> animated) {
+        if (!(entity instanceof AbstractClientPlayerEntity player)) return;
+        GeoBone bone = Bones.find(model.topLevelBones(), Bones.CAPE);
+        if (bone == null) bone = Bones.find(model.topLevelBones(), Bones.CLOAK);
+        if (bone == null || animated.contains(bone.getName())) return;
+        CapeSwing swing = CapeSwing.of(player, tickDelta);
+        float pitch = (swing.back()/2 + swing.lift())*MathHelper.RADIANS_PER_DEGREE;
+        float side = swing.side()/2*MathHelper.RADIANS_PER_DEGREE;
+        BoneSnapshot rest = bone.getInitialSnapshot();
+        bone.setRotX((rest == null?0:rest.getRotX()) - pitch);
+        bone.setRotZ((rest == null?0:rest.getRotZ()) + side);
+        bone.setRotY((rest == null?0:rest.getRotY()) + side);
     }
 
     /** The same preparation LivingEntityRenderer.render does before drawing the model */

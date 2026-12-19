@@ -3,6 +3,7 @@ package rw.modden.client.render;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -19,13 +20,15 @@ import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.util.Color;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.json.raw.ModelProperties;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
+import software.bernie.geckolib.util.Color;
 
 /** A single renderer for all creatures with a profile */
 public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable> {
-    private static final Color INVISIBLE = Color.ofRGBA(1f, 1f, 1f, 0f);
+    /** Vanilla draws an invisible entity this see-through for a viewer allowed to see it (spectator, teammate) */
+    private static final Color SEE_THROUGH = Color.ofRGBA(1f, 1f, 1f, 0.15f);
     private final GeoModel runeModel;
 
     public EntityRenderer(EntityRendererFactory.Context ctx) {
@@ -76,26 +79,28 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
         ((RendererInvokers.Base) vanilla(entity)).runemodels$renderLabelIfPresent(entity, text, matrices, buffers, light, tickDelta);
     }
 
-    /**
-     * GeckoLib draws nothing at all for an entity that is invisible to the viewer, armor and held items included.
-     * Vanilla still draws those, so the model keeps its normal render type and only turns transparent (getRenderColor)
-     */
+    /** Translucent like the vanilla player, so half-transparent pixels of the texture blend instead of being cut */
     @Override
     public RenderLayer getRenderType(Animatable animatable, Identifier texture, VertexConsumerProvider buffers, float tickDelta) {
-        PlayerEntity viewer = MinecraftClient.getInstance().player;
-        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return getGeoModel().getRenderType(animatable, texture);
-        return super.getRenderType(animatable, texture, buffers, tickDelta);
+        return RenderLayer.getEntityTranslucent(texture);
     }
 
-    /**
-     * An invisible entity: its model is drawn fully transparent instead of being skipped,
-     * so that its armor, held items and glowing outline stay visible, like in vanilla
-     */
     @Override
     public Color getRenderColor(Animatable animatable, float tickDelta, int light) {
         PlayerEntity viewer = MinecraftClient.getInstance().player;
-        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return INVISIBLE;
+        if (currentEntity != null && viewer != null && currentEntity.isInvisible() && !currentEntity.isInvisibleTo(viewer)) return SEE_THROUGH;
         return super.getRenderColor(animatable, tickDelta, light);
+    }
+
+    /**
+     * An entity invisible to the viewer: the cubes of the model are not drawn at all, while its armor, held items
+     * and the other layers still are, like in vanilla
+     */
+    @Override
+    public void renderCubesOfBone(MatrixStack matrices, GeoBone bone, VertexConsumer buffer, int light, int overlay, int color) {
+        PlayerEntity viewer = MinecraftClient.getInstance().player;
+        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return;
+        super.renderCubesOfBone(matrices, bone, buffer, light, overlay, color);
     }
 
     /** Vanilla whole-body rotation instead of GeckoLib's: it also knows elytra flight, swimming and mob-specific poses */

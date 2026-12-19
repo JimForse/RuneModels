@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 public class Animatable implements GeoReplacedEntity {
+    private static final List<String> SITUATIONS = List.of("idle", "walk", "run", "fly", "swim", "ride", "sleep", "sneak", "sneak_walk");
     private final Cache cache = new Cache(this);
     private final GeoModel model;
 
@@ -83,6 +84,8 @@ public class Animatable implements GeoReplacedEntity {
         }
         if (entity.isInSwimmingPose()) return List.of("swim");
         if (entity.hasVehicle()) return List.of("ride");
+        // Without a sneak animation the whole model takes the vanilla crouch: idle or walk would keep the torso upright
+        if (entity.isInSneakingPose()) return moving?List.of("sneak_walk", "sneak"):List.of("sneak");
         if (!moving) return List.of("idle");
         return entity.isSprinting()?List.of("run", "walk"):List.of("walk");
     }
@@ -108,8 +111,20 @@ public class Animatable implements GeoReplacedEntity {
     private static List<String> byName(String model, String situation) {
         List<String> names = new ArrayList<>();
         for (String name: ClientApi.listAnimations(model))
-            if (name.equals(situation) || name.startsWith(situation + "_")) names.add(name);
+            if (belongs(name, situation)) names.add(name);
         return names;
+    }
+
+    /** "sneak_1" is a sneak animation, but "sneak_walk" and "sneak_walk_1" belong to sneak_walk */
+    private static boolean belongs(String name, String situation) {
+        if (!matches(name, situation)) return false;
+        for (String other: SITUATIONS)
+            if (other.startsWith(situation + "_") && matches(name, other)) return false;
+        return true;
+    }
+
+    private static boolean matches(String name, String situation) {
+        return name.equals(situation) || name.startsWith(situation + "_");
     }
     private boolean exists(String name) {
         try {
