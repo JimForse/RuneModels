@@ -6,7 +6,7 @@ import rw.modden.RuneModels;
 import rw.modden.profile.AnimationSets;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
-import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.GeckoLibResources;
 
 import java.util.Map;
 import java.util.Optional;
@@ -24,7 +24,7 @@ public final class ProfileValidator {
      * so everything is checked again (otherwise a removed model would still count as present and crash GeckoLib)
      */
     public static Profile resolve(Profile p) {
-        Map<?, ?> models = GeckoLibCache.getBakedModels();
+        Map<?, ?> models = GeckoLibResources.getBakedModels().cache();
         if (checkedWith != models) {
             CACHE.clear();
             checkedWith = models;
@@ -43,7 +43,7 @@ public final class ProfileValidator {
         String model = p.model();
         if (model == null && p.name() != null) {
             Identifier geo = Names.model(p.name());
-            if (geo != null && GeckoLibCache.getBakedModels().containsKey(geo)) model = p.name();
+            if (geo != null && GeckoLibResources.getBakedModels().cache().containsKey(geo)) model = p.name();
         }
         String texture = p.texture() != null?p.texture():p.model() != null?p.model():p.name();
         return new Profile(p.name(), model, texture, p.animations());
@@ -60,13 +60,13 @@ public final class ProfileValidator {
         if (p.model() != null) {
             Identifier geo = Names.model(p.model());
             if (geo == null) return fail(raw, "invalid model name '" + p.model() + "'");
-            if (!GeckoLibCache.getBakedModels().containsKey(geo)) return fail(raw, "model file not found or invalid: " + geo);
+            if (!GeckoLibResources.getBakedModels().cache().containsKey(geo)) return fail(raw, "model file not found or invalid: " + geo);
 
             if (p.animations() != null) {
                 if (!AnimationSets.exists(p.animations()) && !Profile.NO_ANIMATIONS.equals(p.animations()))
                     RuneModels.LOGGER.warn("RuneModels: {} - animation set '{}' does not exist, model will not animate", raw, p.animations());
                 Identifier anim = Names.animation(p.model());
-                if (!GeckoLibCache.getBakedAnimations().containsKey(anim))
+                if (!GeckoLibResources.getBakedAnimations().cache().containsKey(anim))
                     RuneModels.LOGGER.warn("RuneModels: {} - animation file not found: {}", raw, anim);
             }
         }

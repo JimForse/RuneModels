@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import rw.modden.client.api.ClientApi;
-import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.GeckoLibResources;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -30,11 +30,7 @@ public final class ListCommand {
 
     private static int models(CommandContext<FabricClientCommandSource> c) {
         List<String> names = new ArrayList<>();
-        for (Identifier id: GeckoLibCache.getBakedModels().keySet()) {
-            String path = id.getPath();
-            if (path.startsWith("geo/") && path.endsWith(".geo.json"))
-                names.add(id.getNamespace() + ":" + path.substring(4, path.length() - 9));
-        }
+        for (Identifier id: GeckoLibResources.getBakedModels().cache().keySet()) names.add(id.toString());
         Collections.sort(names);
         c.getSource().sendFeedback(Text.literal(names.isEmpty()?"No models loaded":"Models: "+String.join(", ", names)));
         return names.size();

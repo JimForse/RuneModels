@@ -8,8 +8,8 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
-import software.bernie.geckolib.cache.GeckoLibCache;
-import software.bernie.geckolib.renderer.GeoRenderer;
+import software.bernie.geckolib.cache.GeckoLibResources;
+import software.bernie.geckolib.renderer.base.GeoRenderer;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,7 +35,7 @@ public final class ClientProfiles {
         ClientWorld world = MinecraftClient.getInstance().world;
         Entity entity = world == null?null:world.getEntityById(entityId);
         if (entity == null) return null;
-        Map<?, ?> models = GeckoLibCache.getBakedModels();
+        Map<?, ?> models = GeckoLibResources.getBakedModels().cache();
         if (typesWith != models) {
             TYPES.clear();
             typesWith = models;
@@ -45,10 +45,10 @@ public final class ClientProfiles {
 
     /** Entities already drawn by GeckoLib are left alone: their mod may keep its own model under the same name */
     private static Profile forType(Entity entity) {
-        if (MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof GeoRenderer<?>) return null;
+        if (MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof GeoRenderer<?, ?, ?>) return null;
         String name = Registries.ENTITY_TYPE.getId(entity.getType()).toString();
         Identifier model = Names.model(name);
-        return model != null && GeckoLibCache.getBakedModels().containsKey(model)?new Profile(name, null, null, null):null;
+        return model != null && GeckoLibResources.getBakedModels().cache().containsKey(model)?new Profile(name, null, null, null):null;
     }
 
     /** The profile exactly as it was set (the name is not resolved), or null */

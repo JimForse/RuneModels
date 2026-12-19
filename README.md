@@ -11,6 +11,10 @@ For a name `name`, the mod looks for:
 
 Names from other mods are written as `mymod:name` (in commands - in quotes: `"mymod:name"`).
 
+File and folder names must be in lowercase (letters `a-z`, digits, `_`, `-`, `.`): Minecraft ignores a file like `Vlad.png` (the log says "Invalid path in pack"). Names in commands can be typed in any case.
+
+The GeckoLib 5 folders `geckolib/models/` and `geckolib/animations/` are read too; if a file with the same name is in both the old and the new folder, the new one is used.
+
 To give a model to ALL entities of one type, name the files after the entity type: for `minecraft:pig` - `geo/pig.geo.json`, `textures/entity/pig.png` and, if needed, `animations/pig.animation.json` in `runemodels/assets/minecraft/`. An entity with its own model (from a command or tag) keeps its own, and entities that another mod already draws with GeckoLib keep that mod's model. These files are used only by the client that has them: everyone sees their own.
 
 ## Commands
@@ -36,7 +40,7 @@ The mod also works on servers without it: then you only see your own files (for 
 If the server has the mod, it decides which entities get which model (with commands or tags), and every player with the mod sees it. The model files themselves are not sent by the mod: put all of them into one server resource pack (`resource-pack=` in `server.properties`), in the same `assets/<namespace>/geo`, `animations` and `textures/entity` folders. Players can turn the pack off like any other.
 
 ## Animations
-- With `set 'name'` the model plays the animations of its own file by their names: `idle` (or `idle_1`, `idle_...`) while standing, `walk` (`walk_...`) while walking, `run` (`run_...`) while sprinting; `fly`, `swim`, `ride` and `sleep` while flying with elytra, swimming or crawling, riding and sleeping (without them, vanilla poses are used there).
+- With `set 'name'` the model plays the animations of its own file by their names: `idle` (or `idle_1`, `idle_...`) while standing, `walk` (`walk_...`) while walking, `run` (`run_...`) while sprinting; `sneak` (`sneak_...`) while crouching in place and `sneak_walk` (`sneak_walk_...`) while crouching and walking (if there is no `sneak_walk`, `sneak` is used); `fly`, `swim`, `ride` and `sleep` while flying with elytra, swimming or crawling, riding and sleeping (without them, vanilla poses are used there).
 - An animation set from `runemodels/animation_sets.json` (command `animlist set`) replaces this choice:
   `{ "animation_sets": { "my_set": { "idle": ["idle", "idle_1"], "walk": ["walk"], "run": ["run"] } } }`
 - Everything a custom animation does not move is moved by vanilla Minecraft animations (walking, looking around, sneaking, attacking, shield, bow...). Vanilla actions (attack, shield, bow, crossbow) always win on the arms that do them.

@@ -1,22 +1,24 @@
 package rw.modden.client.render;
 
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import rw.modden.client.api.ClientApi;
 import rw.modden.profile.AnimationSets;
 import rw.modden.profile.Profile;
-import software.bernie.geckolib.animatable.GeoReplacedEntity;
-import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.animatable.GeoReplacedEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animatable.manager.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.animation.keyframe.BoneAnimation;
-import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.object.LoopType;
+import software.bernie.geckolib.animation.object.PlayState;
+import software.bernie.geckolib.animation.state.AnimationPoint;
+import software.bernie.geckolib.cache.animation.BoneAnimation;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 public class Animatable implements GeoReplacedEntity {
+    private static final List<String> SITUATIONS = List.of("idle", "walk", "run", "fly", "swim", "ride", "sleep", "sneak", "sneak_walk");
     private final Cache cache = new Cache(this);
     private final GeoModel model;
 
@@ -40,17 +43,19 @@ public class Animatable implements GeoReplacedEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "main", 5, state -> {
-            Entity entity = state.getData(DataTickets.ENTITY);
+        controllers.add(new AnimationController<Animatable>("main", 5, state -> {
+            // The controller only sees the render state: the entity is found again by its id
+            Integer id = state.renderState().getGeckolibData(StateData.ENTITY_ID);
+            ClientWorld world = MinecraftClient.getInstance().world;
+            Entity entity = id == null || world == null?null:world.getEntityById(id);
             if (entity == null) return PlayState.STOP;
-            int id = entity.getId();
 
             PlayRequest req = ClientProfiles.getPlay(id);
             if (req != null) {
-                AnimationController<Animatable> c = state.getController();
+                AnimationController<Animatable> c = state.controller();
                 if (!req.started) {
                     req.started = true;
-                    c.forceAnimationReset();
+                    c.reset();
                 } else if (++req.frames > 3 && c.hasAnimationFinished()) {
                     ClientProfiles.clearPlay(id);
                     req = null;
@@ -61,7 +66,7 @@ public class Animatable implements GeoReplacedEntity {
                 switch (req.mode) {
                     case LOOP -> raw.thenLoop(req.name);
                     case HOLD -> raw.thenPlayAndHold(req.name);
-                    case ONCE -> raw.then(req.name, Animation.LoopType.PLAY_ONCE);
+                    case ONCE -> raw.then(req.name, LoopType.PLAY_ONCE);
                     case FILE -> raw.thenPlay(req.name);
                 }
                 return state.setAndContinue(raw);
@@ -78,11 +83,13 @@ public class Animatable implements GeoReplacedEntity {
 
     private static List<String> situations(Entity entity, boolean moving) {
         if (entity instanceof LivingEntity living) {
-            if (living.isFallFlying()) return List.of("fly");
+            if (living.isGliding()) return List.of("fly");
             if (living.isSleeping()) return List.of("sleep");
         }
         if (entity.isInSwimmingPose()) return List.of("swim");
         if (entity.hasVehicle()) return List.of("ride");
+        // Without a sneak animation the whole model takes the vanilla crouch: idle or walk would keep the torso upright
+        if (entity.isInSneakingPose()) return moving?List.of("sneak_walk", "sneak"):List.of("sneak");
         if (!moving) return List.of("idle");
         return entity.isSprinting()?List.of("run", "walk"):List.of("walk");
     }
@@ -108,12 +115,24 @@ public class Animatable implements GeoReplacedEntity {
     private static List<String> byName(String model, String situation) {
         List<String> names = new ArrayList<>();
         for (String name: ClientApi.listAnimations(model))
-            if (name.equals(situation) || name.startsWith(situation + "_")) names.add(name);
+            if (belongs(name, situation)) names.add(name);
         return names;
+    }
+
+    /** "sneak_1" is a sneak animation, but "sneak_walk" and "sneak_walk_1" belong to sneak_walk */
+    private static boolean belongs(String name, String situation) {
+        if (!matches(name, situation)) return false;
+        for (String other: SITUATIONS)
+            if (other.startsWith(situation + "_") && matches(name, other)) return false;
+        return true;
+    }
+
+    private static boolean matches(String name, String situation) {
+        return name.equals(situation) || name.startsWith(situation + "_");
     }
     private boolean exists(String name) {
         try {
-            return model.getAnimation(this, name) != null;
+            return model.getBakedAnimation(this, name) != null;
         } catch (RuntimeException e) {
             return false;
         }
@@ -121,10 +140,10 @@ public class Animatable implements GeoReplacedEntity {
     /** Names of the bones moved by the custom animation playing on this entity right now (empty if none) */
     public Set<String> animatedBones(long instanceId) {
         AnimationController<?> controller = getAnimatableInstanceCache().<Animatable>getManagerForId(instanceId).getAnimationControllers().get("main");
-        if (controller == null || controller.getAnimationState() == AnimationController.State.STOPPED
-                || controller.getCurrentAnimation() == null) return Set.of();
+        AnimationPoint point = controller == null || !controller.isAnimatingBones()?null:controller.getCurrentAnimationPoint();
+        if (point == null) return Set.of();
         Set<String> names = new HashSet<>();
-        for (BoneAnimation animation: controller.getCurrentAnimation().animation().boneAnimations()) names.add(animation.boneName());
+        for (BoneAnimation animation: point.animation().boneAnimations()) names.add(animation.boneName());
         return names;
     }
     @Override

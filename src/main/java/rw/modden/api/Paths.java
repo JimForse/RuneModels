@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import rw.modden.RuneModels;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -62,6 +63,13 @@ public final class Paths {
             if (!Files.exists(mcmeta)) {
                 Files.writeString(mcmeta,
                         "{\"pack\":{\"pack_format\":15,\"description\":\"RuneModels external assets\"}}");
+            }
+            Path icon = root.resolve("pack.png");
+            if (!Files.exists(icon)) {
+                // The icon of the pack in the resource pack list. Only copied once, so it can be replaced with your own
+                try (InputStream in = Paths.class.getResourceAsStream("/assets/" + RuneModels.MOD_ID + "/pack.png")) {
+                    if (in != null) Files.copy(in, icon);
+                }
             }
         } catch (IOException e) {
             RuneModels.LOGGER.error("Failed to create RuneModels folders in {}", root, e);

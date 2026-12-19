@@ -47,7 +47,7 @@ public final class ProfileSync {
     /** Everything this player should know: their own profile and the profiles of all entities they already see */
     private static void syncAll(ServerPlayerEntity player) {
         syncSelf(player);
-        for (Entity entity: player.getServerWorld().iterateEntities()) {
+        for (Entity entity: player.getEntityWorld().iterateEntities()) {
             if (entity == player || !PlayerLookup.tracking(entity).contains(player)) continue;
             Profile profile = ProfileTags.read(entity);
             if (profile != null) sendProfile(player, entity, profile);
@@ -62,7 +62,7 @@ public final class ProfileSync {
 
     /** Called by a mixin when a "runemodels.*" tag is modified */
     public static void onTagsChanged(Entity entity) {
-        if (silent || entity.getWorld().isClient()) return;
+        if (silent || entity.getEntityWorld().isClient()) return;
         syncProfile(entity);
     }
 

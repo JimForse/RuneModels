@@ -11,9 +11,8 @@
 		"ModelPartMixin",
 		"RendererInvokers$Base",
 		"RendererInvokers$Living",
-		"RendererInvokers$Player",
-		"RendererInvokers$Animal",
-		"RendererInvokers$Stuck"
+		"RendererInvokers$Stuck",
+		"GeckoLibResourcesMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -3,29 +3,35 @@ package rw.modden.client.render;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import rw.modden.client.mixin.RendererInvokers;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
-import software.bernie.geckolib.cache.GeckoLibCache;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.util.Color;
+import software.bernie.geckolib.cache.GeckoLibResources;
+import software.bernie.geckolib.cache.model.BakedGeoModel;
+import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.loading.json.raw.ModelProperties;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
+import software.bernie.geckolib.renderer.base.BoneSnapshots;
+import software.bernie.geckolib.renderer.base.RenderPassInfo;
 
-/** A single renderer for all creatures with a profile */
-public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable> {
-    private static final Color INVISIBLE = Color.ofRGBA(1f, 1f, 1f, 0f);
+/**
+ * A single renderer for all creatures with a profile.
+ * Its render state is the one the vanilla renderer makes and fills, so vanilla rotation, scale, name and shadow all work with it
+ */
+@SuppressWarnings({"unchecked", "rawtypes"})
+public class EntityRenderer extends GeoReplacedEntityRenderer<Animatable, Entity, EntityRenderState> {
     private final GeoModel runeModel;
 
     public EntityRenderer(EntityRendererFactory.Context ctx) {
@@ -35,84 +41,100 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
     private EntityRenderer(EntityRendererFactory.Context ctx, GeoModel model) {
         super(ctx, model, new Animatable(model));
         this.runeModel = model;
-        addRenderLayer(new ArmorLayer(this, ctx));
-        addRenderLayer(new HeldItemLayer(this));
-        addRenderLayer(new StuckObjectsLayer(this, ctx));
+        withRenderLayer(new ArmorLayer(this, ctx));
+        withRenderLayer(new HeldItemLayer(this));
+        withRenderLayer(new StuckObjectsLayer(this, ctx));
     }
 
     /** The renderer vanilla uses for this entity: the dispatcher swaps in ours only for drawing the entity itself */
-    private static net.minecraft.client.render.entity.EntityRenderer<? super Entity> vanilla(Entity entity) {
+    private static net.minecraft.client.render.entity.EntityRenderer vanilla(Entity entity) {
         return MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+    }
+    private static net.minecraft.client.render.entity.EntityRenderer vanilla(EntityRenderState state) {
+        return MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(state);
+    }
+
+    /** The same kind of state vanilla makes: a player gets a player state, which the vanilla player renderer expects */
+    @Override
+    public EntityRenderState createRenderState(Animatable animatable, Entity entity) {
+        return (EntityRenderState) vanilla(entity).createRenderState();
     }
 
     @Override
-    public void render(Entity entity, float yaw, float tickDelta, MatrixStack matrices,
-                       VertexConsumerProvider buffers, int light) {
+    public void updateRenderState(Entity entity, EntityRenderState state, float tickDelta) {
         Profile profile = ClientProfiles.getUsable(entity.getId());
+        if (profile == null) profile = Profile.EMPTY;
+        runeModel.setCurrent(profile);
+        vanilla(entity).updateRenderState(entity, state, tickDelta);
+        state.addGeckolibData(StateData.PROFILE, profile);
+        state.addGeckolibData(StateData.ENTITY_ID, entity.getId());
+        fillRenderState(getAnimatable(), entity, state, tickDelta);
+    }
+
+    @Override
+    public void render(EntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera) {
+        Profile profile = state.getGeckolibData(StateData.PROFILE);
         if (profile == null || profile.model() == null) return;
         runeModel.setCurrent(profile);
-        // The dispatcher draws the shadow right after this method, with the size of the renderer it called
-        RendererInvokers.Base base = (RendererInvokers.Base) vanilla(entity);
-        shadowRadius = base.runemodels$getShadowRadius();
-        shadowOpacity = base.runemodels$getShadowOpacity();
-        super.render(entity, yaw, tickDelta, matrices, buffers, light);
+        super.render(state, matrices, queue, camera);
     }
 
     /** For example, a sneaking player is drawn a little lower */
     @Override
-    public Vec3d getPositionOffset(Entity entity, float tickDelta) {
-        return vanilla(entity).getPositionOffset(entity, tickDelta);
-    }
-
-    /** Whether to show the name at all, decided by vanilla: GeckoLib applies the team rules to the player's own name too */
-    @Override
-    public boolean hasLabel(Entity entity) {
-        return ((RendererInvokers.Base) vanilla(entity)).runemodels$hasLabel(entity);
+    public Vec3d getPositionOffset(EntityRenderState state) {
+        return vanilla(state).getPositionOffset(state);
     }
 
     /** The name the vanilla way: for players it also shows the scoreboard line under the name */
     @Override
-    protected void renderLabelIfPresent(Entity entity, Text text, MatrixStack matrices, VertexConsumerProvider buffers, int light, float tickDelta) {
-        ((RendererInvokers.Base) vanilla(entity)).runemodels$renderLabelIfPresent(entity, text, matrices, buffers, light, tickDelta);
+    protected void renderLabelIfPresent(EntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera) {
+        ((RendererInvokers.Base) vanilla(state)).runemodels$renderLabelIfPresent(state, matrices, queue, camera);
     }
 
     /**
-     * GeckoLib draws nothing at all for an entity that is invisible to the viewer, armor and held items included.
-     * Vanilla still draws those, so the model keeps its normal render type and only turns transparent (getRenderColor)
+     * Translucent like the vanilla player, so half-transparent pixels of the texture blend instead of being cut.
+     * An invisible entity keeps GeckoLib's choice: nothing (or only the glowing outline) for a viewer who cannot see it,
+     * see-through for one who can; its armor and held items are still drawn
      */
     @Override
-    public RenderLayer getRenderType(Animatable animatable, Identifier texture, VertexConsumerProvider buffers, float tickDelta) {
-        PlayerEntity viewer = MinecraftClient.getInstance().player;
-        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return getGeoModel().getRenderType(animatable, texture);
-        return super.getRenderType(animatable, texture, buffers, tickDelta);
+    public RenderLayer getRenderType(EntityRenderState state, Identifier texture) {
+        return state.invisible?super.getRenderType(state, texture):RenderLayers.entityTranslucent(texture);
     }
 
-    /**
-     * An invisible entity: its model is drawn fully transparent instead of being skipped,
-     * so that its armor, held items and glowing outline stay visible, like in vanilla
-     */
+    /** The shadow is made with the renderer that made the state, so its size comes from the vanilla renderer */
     @Override
-    public Color getRenderColor(Animatable animatable, float tickDelta, int light) {
-        PlayerEntity viewer = MinecraftClient.getInstance().player;
-        if (currentEntity != null && viewer != null && currentEntity.isInvisibleTo(viewer)) return INVISIBLE;
-        return super.getRenderColor(animatable, tickDelta, light);
+    protected float getShadowRadius(EntityRenderState state) {
+        return ((RendererInvokers.Base) vanilla(state)).runemodels$getShadowRadius(state);
+    }
+
+    @Override
+    protected float getShadowOpacity(EntityRenderState state) {
+        return ((RendererInvokers.Base) vanilla(state)).runemodels$getShadowOpacity(state);
     }
 
     /** Vanilla whole-body rotation instead of GeckoLib's: it also knows elytra flight, swimming and mob-specific poses */
     @Override
-    protected void applyRotations(Animatable animatable, MatrixStack matrices, float ageInTicks, float rotationYaw, float tickDelta, float scale) {
-        if (currentEntity instanceof LivingEntity living && vanilla(living) instanceof LivingEntityRenderer<?, ?> renderer)
-            ((RendererInvokers.Living) renderer).runemodels$setupTransforms(living, matrices, ageInTicks, rotationYaw, tickDelta, scale);
-        else super.applyRotations(animatable, matrices, ageInTicks, rotationYaw, tickDelta, scale);
+    protected void applyRotations(RenderPassInfo<EntityRenderState> info, MatrixStack matrices, float scale) {
+        if (info.renderState() instanceof LivingEntityRenderState living && vanilla(living) instanceof LivingEntityRenderer<?, ?, ?> renderer)
+            ((RendererInvokers.Living) renderer).runemodels$setupTransforms(living, matrices, living.bodyYaw, living.baseScale);
+        else super.applyRotations(info, matrices, scale);
     }
 
     /** The same size as the vanilla entity: players are drawn at 15/16, some babies are smaller, ghasts are bigger... */
     @Override
-    public void scaleModelForRender(float widthScale, float heightScale, MatrixStack matrices, Animatable animatable,
-                                    BakedGeoModel model, boolean isReRender, float tickDelta, int light, int overlay) {
-        super.scaleModelForRender(widthScale, heightScale, matrices, animatable, model, isReRender, tickDelta, light, overlay);
-        if (!isReRender && currentEntity instanceof LivingEntity living && vanilla(living) instanceof LivingEntityRenderer<?, ?> renderer)
-            ((RendererInvokers.Living) renderer).runemodels$scale(living, matrices, tickDelta);
+    public void scaleModelForRender(RenderPassInfo<EntityRenderState> info, float widthScale, float heightScale) {
+        super.scaleModelForRender(info, widthScale, heightScale);
+        if (info.renderState() instanceof LivingEntityRenderState living && vanilla(living) instanceof LivingEntityRenderer<?, ?, ?> renderer)
+            ((RendererInvokers.Living) renderer).runemodels$scale(living, info.poseStack());
+    }
+
+    /** After the custom animation: the vanilla pose on the bones it does not move */
+    @Override
+    public void adjustModelBonesForRender(RenderPassInfo<EntityRenderState> info, BoneSnapshots snapshots) {
+        super.adjustModelBonesForRender(info, snapshots);
+        Long instanceId = info.renderState().getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID);
+        if (info.renderState() instanceof LivingEntityRenderState living && instanceId != null)
+            VanillaPose.apply(living, info.model(), snapshots, getAnimatable().animatedBones(instanceId));
     }
 
     /**
@@ -122,12 +144,12 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Entity, Animatable
     public static boolean isModelVisible(Entity entity, Frustum frustum, double x, double y, double z) {
         Profile profile = ClientProfiles.getUsable(entity.getId());
         if (profile == null || profile.model() == null || !entity.shouldRender(x, y, z)) return false;
-        BakedGeoModel model = GeckoLibCache.getBakedModels().get(Names.model(profile.model()));
+        BakedGeoModel model = GeckoLibResources.getBakedModels().cache().get(Names.model(profile.model()));
         ModelProperties properties = model == null?null:model.properties();
         if (properties == null || properties.visibleBoundsWidth() == null || properties.visibleBoundsHeight() == null) return false;
         double width = properties.visibleBoundsWidth(), height = properties.visibleBoundsHeight();
-        double[] offset = properties.visibleBoundsOffset();
-        double centerY = entity.getY() + (offset != null && offset.length > 1?offset[1]:0);
+        Vec3d offset = properties.visibleBoundsOffset();
+        double centerY = entity.getY() + (offset != null?offset.y:0);
         return frustum.isVisible(new Box(entity.getX() - width/2, centerY - height/2, entity.getZ() - width/2,
                 entity.getX() + width/2, centerY + height/2, entity.getZ() + width/2));
     }

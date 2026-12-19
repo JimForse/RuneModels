@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.suggestion.SuggestionProviders;
 import net.minecraft.entity.Entity;
+import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
 import rw.modden.api.PlayMode;
@@ -50,7 +51,7 @@ public final class Commands {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> dispatcher.register(
-                literal("runemodels").requires(s -> s.hasPermissionLevel(2))
+                literal("runemodels").requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                         .then(literal("set").then(argument("targets", entities())
                                 .then(literal("model").then(argument("model", string()).suggests(MODELS)
                                         .executes(c -> model(c, false))

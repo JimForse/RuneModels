@@ -14,8 +14,9 @@ public final class Names {
         return Identifier.tryParse(n.contains(":")?n:RuneModels.MOD_ID + ":" + n);
     }
 
-    public static Identifier model(String name)     { return build(name, "geo/", ".geo.json"); }
-    public static Identifier animation(String name) { return build(name, "animations/", ".animation.json"); }
+    /** GeckoLib 5 keeps models and animations under the bare name, without folder and extension */
+    public static Identifier model(String name)     { return parse(name); }
+    public static Identifier animation(String name) { return parse(name); }
     public static Identifier texture(String name)   { return build(name, "textures/entity/", ".png"); }
 
     private static Identifier build(String name, String prefix, String suffix) {

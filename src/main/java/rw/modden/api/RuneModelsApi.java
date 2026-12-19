@@ -87,6 +87,6 @@ public final class RuneModelsApi {
     }
 
     private static boolean isClient(Entity entity) {
-        return entity.getWorld().isClient();
+        return entity.getEntityWorld().isClient();
     }
 }

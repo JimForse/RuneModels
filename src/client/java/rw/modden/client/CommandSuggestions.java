@@ -7,7 +7,7 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 import rw.modden.RuneModels;
 import rw.modden.profile.SuggestionLists;
-import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.GeckoLibResources;
 import software.bernie.geckolib.loading.object.BakedAnimations;
 
 import java.util.ArrayList;
@@ -46,10 +46,7 @@ public final class CommandSuggestions implements SimpleSynchronousResourceReload
 
     public static Collection<String> models() {
         Set<String> names = new TreeSet<>();
-        for (Identifier id: GeckoLibCache.getBakedModels().keySet()) {
-            String path = id.getPath();
-            if (path.startsWith("geo/") && path.endsWith(".geo.json")) names.add(name(id.getNamespace(), path.substring(4, path.length() - 9)));
-        }
+        for (Identifier id: GeckoLibResources.getBakedModels().cache().keySet()) names.add(name(id.getNamespace(), id.getPath()));
         return names;
     }
 
@@ -57,7 +54,7 @@ public final class CommandSuggestions implements SimpleSynchronousResourceReload
     public static Collection<String> textures() {
         Set<String> namespaces = new TreeSet<>();
         namespaces.add(RuneModels.MOD_ID);
-        for (Identifier id: GeckoLibCache.getBakedModels().keySet()) namespaces.add(id.getNamespace());
+        for (Identifier id: GeckoLibResources.getBakedModels().cache().keySet()) namespaces.add(id.getNamespace());
         Set<String> names = new TreeSet<>();
         for (Identifier id: textures) {
             String path = id.getPath();
@@ -68,7 +65,7 @@ public final class CommandSuggestions implements SimpleSynchronousResourceReload
 
     public static Collection<String> animations() {
         Set<String> names = new TreeSet<>();
-        for (BakedAnimations baked: GeckoLibCache.getBakedAnimations().values()) names.addAll(baked.animations().keySet());
+        for (BakedAnimations baked: GeckoLibResources.getBakedAnimations().cache().values()) names.addAll(baked.animations().keySet());
         return names;
     }
 

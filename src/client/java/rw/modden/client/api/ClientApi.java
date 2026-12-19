@@ -7,7 +7,7 @@ import rw.modden.client.render.ClientProfiles;
 import rw.modden.client.render.PlayRequest;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
-import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.GeckoLibResources;
 import software.bernie.geckolib.loading.object.BakedAnimations;
 import net.minecraft.util.Identifier;
 
@@ -78,7 +78,7 @@ public final class ClientApi {
     public static String[] listAnimations(String modelName) {
         Identifier id = Names.animation(modelName);
         if (id == null) return new String[0];
-        BakedAnimations baked = GeckoLibCache.getBakedAnimations().get(id);
+        BakedAnimations baked = GeckoLibResources.getBakedAnimations().cache().get(id);
         if (baked == null) return new String[0];
         String[] names = baked.animations().keySet().toArray(new String[0]);
         Arrays.sort(names);
