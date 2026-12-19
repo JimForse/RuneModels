@@ -11,6 +11,8 @@ For a name `name`, the mod looks for:
 
 Names from other mods are written as `mymod:name` (in commands - in quotes: `"mymod:name"`).
 
+File and folder names must be in lowercase (letters `a-z`, digits, `_`, `-`, `.`): Minecraft ignores a file like `Vlad.png` (the log says "Invalid path in pack"). Names in commands can be typed in any case.
+
 To give a model to ALL entities of one type, name the files after the entity type: for `minecraft:pig` - `geo/pig.geo.json`, `textures/entity/pig.png` and, if needed, `animations/pig.animation.json` in `runemodels/assets/minecraft/`. An entity with its own model (from a command or tag) keeps its own, and entities that another mod already draws with GeckoLib keep that mod's model. These files are used only by the client that has them: everyone sees their own.
 
 ## Commands
