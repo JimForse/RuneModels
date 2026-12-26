@@ -60,7 +60,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable, Entity, EntityRenderS
     private final Function<SkullBlock.SkullType, SkullBlockEntityModel> skulls;
 
     /** Size and centre of the vanilla body part (without armor inflation), in pixels, relative to the part's pivot */
-    private enum Shape {
+    enum Shape {
         HEAD(8, 8, 8, 0, -4, 0), BODY(8, 12, 4, 0, 6, 0),
         RIGHT_ARM(4, 12, 4, -1, 4, 0), LEFT_ARM(4, 12, 4, 1, 4, 0), LEG(4, 12, 4, 0, 6, 0);
 
@@ -173,8 +173,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable, Entity, EntityRenderS
         if (asset == null) return;
         matrices.push();
         fit(matrices, bone, Shape.BODY);
-        // Vanilla puts the wings at the top of the body; on the geo body they look 2 pixels too high there
-        matrices.translate(0, 2/16f, 0.125f);
+        matrices.translate(0, 0, 0.125f);
         equipment.render(EquipmentModel.LayerType.WINGS, asset, elytra, state, state.equippedChestStack, matrices, queue, light,
                 elytraTexture(state), state.outlineColor, 0);
         matrices.pop();
@@ -219,7 +218,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable, Entity, EntityRenderS
      * Moves and stretches the vanilla part onto the bone: its centre goes to the centre of the bone's own cubes,
      * its size becomes their size (without inflation). A bone without cubes gets the part at its pivot, at vanilla size
      */
-    private static void fit(MatrixStack matrices, GeoBone bone, Shape shape) {
+    static void fit(MatrixStack matrices, GeoBone bone, Shape shape) {
         Vector3f min = new Vector3f(Float.MAX_VALUE), max = new Vector3f(-Float.MAX_VALUE);
         if (bone instanceof CuboidGeoBone cuboid) {
             for (GeoCube cube: cuboid.cubes) {
