@@ -55,9 +55,18 @@ public final class RuneModelsApi {
         return true;
     }
 
+    /** When the idle animations play (tag runemodels.idle.<mode>). null means the default: TIMER for players, LOOP for everyone else */
+    public static boolean setIdleMode(Entity entity, IdleMode mode) {
+        if (isClient(entity)) return false;
+        ProfileSync.silently(() -> ProfileTags.writeIdle(entity, mode));
+        ProfileSync.syncIdle(entity);
+        return true;
+    }
+
     public static boolean clear(Entity entity) {
         if (isClient(entity)) return false;
         write(entity, null);
+        setIdleMode(entity, null);
         ProfileSync.sendPlay(entity, null, null);
         return true;
     }

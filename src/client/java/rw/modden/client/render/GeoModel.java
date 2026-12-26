@@ -4,8 +4,11 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.Identifier;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.core.animation.AnimationState;
+
+import java.util.Set;
 
 public class GeoModel extends software.bernie.geckolib.model.GeoModel<Animatable> {
     private Profile current = Profile.EMPTY;
@@ -27,6 +30,9 @@ public class GeoModel extends software.bernie.geckolib.model.GeoModel<Animatable
     @Override
     public void setCustomAnimations(Animatable animatable, long instanceId, AnimationState<Animatable> state) {
         if (!(state.getData(DataTickets.ENTITY) instanceof LivingEntity entity)) return;
-        VanillaPose.apply(entity, state.getPartialTick(), getBakedModel(getModelResource(animatable)), animatable.animatedBones(instanceId));
+        BakedGeoModel model = getBakedModel(getModelResource(animatable));
+        Set<String> animated = animatable.animatedBones(instanceId);
+        VanillaPose.apply(entity, state.getPartialTick(), model, animated);
+        animatable.blend(instanceId).apply(model, animated, entity.age + state.getPartialTick());
     }
 }

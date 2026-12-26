@@ -19,13 +19,16 @@ import software.bernie.geckolib.core.keyframe.BoneAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class Animatable implements GeoReplacedEntity {
     private static final List<String> SITUATIONS = List.of("idle", "walk", "run", "fly", "swim", "ride", "sleep", "sneak", "sneak_walk");
     private final Cache cache = new Cache(this);
+    private final Map<Long, PoseBlend> blends = new HashMap<>();
     private final GeoModel model;
 
     public Animatable(GeoModel model) {
@@ -46,35 +49,48 @@ public class Animatable implements GeoReplacedEntity {
             if (entity == null) return PlayState.STOP;
             int id = entity.getId();
 
+            AnimationController<Animatable> controller = state.getController();
             PlayRequest req = ClientProfiles.getPlay(id);
-            if (req != null) {
-                AnimationController<Animatable> c = state.getController();
-                if (!req.started) {
-                    req.started = true;
-                    c.forceAnimationReset();
-                } else if (++req.frames > 3 && c.hasAnimationFinished()) {
-                    ClientProfiles.clearPlay(id);
-                    req = null;
-                }
+            if (req != null && finished(req, controller)) {
+                ClientProfiles.clearPlay(id);
+                req = null;
             }
-            if (req != null) {
-                RawAnimation raw = RawAnimation.begin();
-                switch (req.mode) {
-                    case LOOP -> raw.thenLoop(req.name);
-                    case HOLD -> raw.thenPlayAndHold(req.name);
-                    case ONCE -> raw.then(req.name, Animation.LoopType.PLAY_ONCE);
-                    case FILE -> raw.thenPlay(req.name);
-                }
-                return state.setAndContinue(raw);
-            }
+            if (req != null) return state.setAndContinue(animation(req));
 
             Profile profile = ClientProfiles.getUsable(id);
             List<String> situations = situations(entity, state.isMoving());
+            if (situations.contains("idle") && IdleTimer.isTimed(entity)) {
+                PlayRequest idle = IdleTimer.get(id, () -> existing(profile, "idle"));
+                if (idle == null) return PlayState.STOP;
+                if (!finished(idle, controller)) return state.setAndContinue(animation(idle));
+                IdleTimer.restart(id);
+                return PlayState.STOP;
+            }
 
             String anim = pick(profile, situations, id);
             if (anim == null) return PlayState.STOP;
             return state.setAndContinue(RawAnimation.begin().thenPlay(anim));
         }));
+    }
+
+    /** Also starts a request that has not been started yet */
+    private static boolean finished(PlayRequest req, AnimationController<Animatable> controller) {
+        if (!req.started) {
+            req.started = true;
+            controller.forceAnimationReset();
+            return false;
+        }
+        return ++req.frames > 3 && controller.hasAnimationFinished();
+    }
+
+    private static RawAnimation animation(PlayRequest req) {
+        RawAnimation raw = RawAnimation.begin();
+        return switch (req.mode) {
+            case LOOP -> raw.thenLoop(req.name);
+            case HOLD -> raw.thenPlayAndHold(req.name);
+            case ONCE -> raw.then(req.name, Animation.LoopType.PLAY_ONCE);
+            case FILE -> raw.thenPlay(req.name);
+        };
     }
 
     private static List<String> situations(Entity entity, boolean moving) {
@@ -92,15 +108,23 @@ public class Animatable implements GeoReplacedEntity {
 
     private String pick(Profile profile, List<String> situations, int seed) {
         if (profile == null) return null;
-        boolean byName = profile.animations() == null && auto(profile);
         for (String situation: situations) {
-            List<String> names = byName?byName(profile.model(), situation):AnimationSets.get(profile.animations(), situation);
+            List<String> names = names(profile, situation);
             for (int i=0;i<names.size();i++) {
                 String name = names.get(Math.floorMod(seed + i, names.size()));
                 if (exists(name)) return name;
             }
         }
         return null;
+    }
+
+    private static List<String> names(Profile profile, String situation) {
+        return profile.animations() == null && auto(profile)?byName(profile.model(), situation):AnimationSets.get(profile.animations(), situation);
+    }
+
+    /** All animations of this situation that the model really has */
+    private List<String> existing(Profile profile, String situation) {
+        return profile == null?List.of():names(profile, situation).stream().filter(this::exists).toList();
     }
 
     /** runemodels.<name>: the model came from the name, so its own animation file is used even without a set */
@@ -142,14 +166,22 @@ public class Animatable implements GeoReplacedEntity {
         for (BoneAnimation animation: controller.getCurrentAnimation().animation().boneAnimations()) names.add(animation.boneName());
         return names;
     }
+    PoseBlend blend(long instanceId) { return blends.computeIfAbsent(instanceId, id -> new PoseBlend()); }
+
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return cache;
     }
 
     /** Drops the animation state of an entity that is gone (GeckoLib itself never does it) */
-    public void forget(long instanceId) { cache.forget(instanceId); }
-    public void forgetAll() { cache.forgetAll(); }
+    public void forget(long instanceId) {
+        cache.forget(instanceId);
+        blends.remove(instanceId);
+    }
+    public void forgetAll() {
+        cache.forgetAll();
+        blends.clear();
+    }
 
     /** GeckoLib's per-entity animation state, which can also forget entities */
     private static final class Cache extends SingletonAnimatableInstanceCache {
