@@ -61,7 +61,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
     private final ElytraEntityModel<LivingEntity> elytra;
 
     /** Size and centre of the vanilla body part (without armor inflation), in pixels, relative to the part's pivot */
-    private enum Shape {
+    enum Shape {
         HEAD(8, 8, 8, 0, -4, 0), BODY(8, 12, 4, 0, 6, 0),
         RIGHT_ARM(4, 12, 4, -1, 4, 0), LEFT_ARM(4, 12, 4, 1, 4, 0), LEG(4, 12, 4, 0, 6, 0);
 
@@ -171,8 +171,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
 
         matrices.push();
         fit(matrices, bone, Shape.BODY);
-        // Vanilla puts the wings at the top of the body; on the geo body they look a pixel too high there
-        matrices.translate(0, 1/16f, 0.125f);
+        matrices.translate(0, 0, 0.125f);
         elytra.child = false;
         elytra.setAngles(entity, 0, 0, 0, 0, 0);
         VertexConsumer consumer = ItemRenderer.getArmorGlintConsumer(buffers, RenderLayer.getArmorCutoutNoCull(elytraTexture(entity)), false, stack.hasGlint());
@@ -213,7 +212,7 @@ public class ArmorLayer extends GeoRenderLayer<Animatable> {
      * Moves and stretches the vanilla part onto the bone: its centre goes to the centre of the bone's own cubes,
      * its size becomes their size. A bone without cubes gets the part at its pivot, at vanilla size
      */
-    private static void fit(MatrixStack matrices, GeoBone bone, Shape shape) {
+    static void fit(MatrixStack matrices, GeoBone bone, Shape shape) {
         Vector3f min = new Vector3f(Float.MAX_VALUE), max = new Vector3f(-Float.MAX_VALUE);
         for (GeoCube cube: bone.getCubes()) {
             Vector3f cubeMin = new Vector3f(Float.MAX_VALUE), cubeMax = new Vector3f(-Float.MAX_VALUE);
