@@ -4,11 +4,16 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.feature.HeadFeatureRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Arm;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -28,8 +33,15 @@ public class HeldItemLayer extends GeoRenderLayer<Animatable> {
     public void renderForBone(MatrixStack matrices, Animatable animatable, GeoBone bone, RenderLayer renderType,
                               VertexConsumerProvider buffers, VertexConsumer buffer, float tickDelta, int light, int overlay) {
         if (!(entityRenderer.getCurrentEntity() instanceof LivingEntity entity)) return;
+        Arm spyglass = spyglassArm(entity);
+        if (spyglass != null && Bones.is(bone, Bones.HEAD)) {
+            renderSpyglass(matrices, entity, bone, spyglass, buffers, light);
+            buffers.getBuffer(renderType);
+            return;
+        }
         Arm side = sideOf(bone, animatable);
         if (side == null) return;
+        if (side == spyglass && Bones.find(getDefaultBakedModel(animatable).topLevelBones(), Bones.HEAD) != null) return;
         ItemStack stack = entity.getMainArm() == side?entity.getMainHandStack():entity.getOffHandStack();
         if (stack.isEmpty()) return;
         boolean left = side == Arm.LEFT;
@@ -46,6 +58,32 @@ public class HeldItemLayer extends GeoRenderLayer<Animatable> {
                 left, matrices, buffers, light);
         matrices.pop();
         buffers.getBuffer(renderType);
+    }
+
+    /** The arm whose spyglass the player is looking through, or null */
+    private static Arm spyglassArm(LivingEntity entity) {
+        if (!(entity instanceof PlayerEntity) || !entity.isUsingItem() || entity.handSwingTicks != 0
+                || !entity.getActiveItem().isOf(Items.SPYGLASS)) return null;
+        return entity.getActiveHand() == Hand.MAIN_HAND?entity.getMainArm():entity.getMainArm().getOpposite();
+    }
+
+    /** A spyglass in use is held at the eye: drawn on the head bone, like vanilla draws it on the head */
+    private static void renderSpyglass(MatrixStack matrices, LivingEntity entity, GeoBone head, Arm side,
+                                       VertexConsumerProvider buffers, int light) {
+        boolean left = side == Arm.LEFT;
+        // Like in vanilla, the spyglass does not go up further than the arm can
+        float pitch = -(head.getRotX() - head.getInitialSnapshot().getRotX());
+        float turn = pitch - MathHelper.clamp(pitch, -MathHelper.PI/6, MathHelper.HALF_PI);
+        matrices.push();
+        RenderUtil.translateToPivotPoint(matrices, head);
+        matrices.multiply(RotationAxis.POSITIVE_X.rotation(turn));
+        RenderUtil.translateAwayFromPivotPoint(matrices, head);
+        ArmorLayer.fit(matrices, head, ArmorLayer.Shape.HEAD);
+        HeadFeatureRenderer.translate(matrices, false);
+        matrices.translate((left?-2.5f:2.5f)/16, -0.0625f, 0);
+        MinecraftClient.getInstance().getEntityRenderDispatcher().getHeldItemRenderer()
+                .renderItem(entity, entity.getActiveItem(), ModelTransformationMode.HEAD, false, matrices, buffers, light);
+        matrices.pop();
     }
 
     /** Which hand this bone holds an item for: the item bone if the model has one, otherwise the arm bone */
