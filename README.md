@@ -27,23 +27,32 @@ This mod includes the following server commands:
 6. /runemodels clear 'targets'
 7. /runemodels play 'targets' 'animation' [loop|once|hold]
 8. /runemodels stop 'targets'
+9. /runemodels idle 'targets' timer|loop|default       (when the `idle` animations play, see "Idle animations")
 
 And one client command:
 - /rmlist - loaded models; /rmlist 'model' - animations of that model.
-- /rmlocal ... - the same `set` / `animlist` / `clear` as /runemodels, but only you see the result: works on any server, without permissions, on the entity under your crosshair (or on yourself)
+- /rmlocal ... - the same `set` / `animlist` / `idle` / `clear` as /runemodels, but only you see the result: works on any server, without permissions, on the entity under your crosshair (or on yourself)
 
-`set model` and `set texture` keep the animation set already given to the entity; `set 'name'` brings back the model's own animations; `clear` removes everything.
-The commands only write entity tags (`runemodels.<name>`, `runemodels.model.<x>`, `runemodels.texture.<y>`, `runemodels.set.<s>`), so the same tags can also be given with `/tag`.
+`set model` and `set texture` keep the animation set already given to the entity; `set 'name'` brings back the model's own animations; the `idle` mode is kept by all of them; `clear` removes everything.
+The commands only write entity tags (`runemodels.<name>`, `runemodels.model.<x>`, `runemodels.texture.<y>`, `runemodels.set.<s>`, `runemodels.idle.timer` / `runemodels.idle.loop`), so the same tags can also be given with `/tag`.
 
 ## Servers
 The mod also works on servers without it: then you only see your own files (for example, models by entity type). A server that has the mod needs GeckoLib too.
 If the server has the mod, it decides which entities get which model (with commands or tags), and every player with the mod sees it. The model files themselves are not sent by the mod: put all of them into one server resource pack (`resource-pack=` in `server.properties`), in the same `assets/<namespace>/geo`, `animations` and `textures/entity` folders. Players can turn the pack off like any other.
 
 ## Animations
-- With `set 'name'` the model plays the animations of its own file by their names: `idle` (or `idle_1`, `idle_...`) while standing, `walk` (`walk_...`) while walking, `run` (`run_...`) while sprinting; `sneak` (`sneak_...`) while crouching in place and `sneak_walk` (`sneak_walk_...`) while crouching and walking (if there is no `sneak_walk`, `sneak` is used); `fly`, `swim`, `ride` and `sleep` while flying with elytra, swimming or crawling, riding and sleeping (without them, vanilla poses are used there).
+- With `set 'name'` the model plays the animations of its own file by their names: `idle` (or `idle_1`, `idle_...`) while standing (see "Idle animations"), `walk` (`walk_...`) while walking, `run` (`run_...`) while sprinting; `sneak` (`sneak_...`) while crouching in place and `sneak_walk` (`sneak_walk_...`) while crouching and walking (if there is no `sneak_walk`, `sneak` is used); `fly`, `swim`, `ride` and `sleep` while flying with elytra, swimming or crawling, riding and sleeping (without them, vanilla poses are used there).
 - An animation set from `runemodels/animation_sets.json` (command `animlist set`) replaces this choice:
   `{ "animation_sets": { "my_set": { "idle": ["idle", "idle_1"], "walk": ["walk"], "run": ["run"] } } }`
 - Everything a custom animation does not move is moved by vanilla Minecraft animations (walking, looking around, sneaking, attacking, shield, bow...). Vanilla actions (attack, shield, bow, crossbow) always win on the arms that do them.
+
+### Idle animations
+There are two modes, chosen for each entity with `/runemodels idle 'targets' <mode>` (or `/rmlocal idle <mode>`: only you see the result):
+- `timer` - after 10 seconds without any action, one random animation out of all `idle` ones plays once, even if it is looped in the file; then another 10 seconds, and again. Moving, turning the camera, jumping, sneaking, attacking or using an item (spyglass, bow, shield, food...) stops the animation and starts the 10 seconds from the beginning. Until then the vanilla pose is used.
+- `loop` - `idle` starts as soon as the entity stands still and plays exactly the way it is set up in the file: a looped animation goes on until the entity moves. Suits a constant "breathing" idle. If there are several `idle` animations, each entity always uses the same one.
+- `default` - removes the choice: `timer` for players, `loop` for all other entities.
+
+The random animation is chosen by each client on its own, so two players may see different ones on the same character.
 
 ## Bones
 Vanilla animations, armor and items find bones by name. Case and `_` do not matter (`Right_arm` = `rightarm` = `RightArm`).

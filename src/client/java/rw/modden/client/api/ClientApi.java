@@ -2,6 +2,7 @@ package rw.modden.client.api;
 
 import net.minecraft.entity.Entity;
 import rw.modden.RuneModels;
+import rw.modden.api.IdleMode;
 import rw.modden.api.PlayMode;
 import rw.modden.client.render.ClientProfiles;
 import rw.modden.client.render.PlayRequest;
@@ -39,6 +40,11 @@ public final class ClientApi {
         return update(entity, p -> new Profile(p.name(), p.model(), p.texture(), set));
     }
 
+    /** When the idle animations play. null means the default: TIMER for players, LOOP for everyone else */
+    public static void setIdleMode(Entity entity, IdleMode mode) {
+        ClientProfiles.setIdle(entity.getId(), mode);
+    }
+
     private static boolean update(Entity entity, UnaryOperator<Profile> change) {
         Profile current = ClientProfiles.getRaw(entity.getId());
         return ClientProfiles.set(entity.getId(), change.apply(current == null?Profile.EMPTY:current));
@@ -46,6 +52,7 @@ public final class ClientApi {
 
     public static void clear(Entity entity) {
         ClientProfiles.clear(entity.getId());
+        ClientProfiles.setIdle(entity.getId(), null);
     }
 
     /**

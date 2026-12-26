@@ -26,6 +26,8 @@ import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 import software.bernie.geckolib.renderer.base.BoneSnapshots;
 import software.bernie.geckolib.renderer.base.RenderPassInfo;
 
+import java.util.Set;
+
 /**
  * A single renderer for all creatures with a profile.
  * Its render state is the one the vanilla renderer makes and fills, so vanilla rotation, scale, name and shadow all work with it
@@ -133,8 +135,11 @@ public class EntityRenderer extends GeoReplacedEntityRenderer<Animatable, Entity
     public void adjustModelBonesForRender(RenderPassInfo<EntityRenderState> info, BoneSnapshots snapshots) {
         super.adjustModelBonesForRender(info, snapshots);
         Long instanceId = info.renderState().getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID);
-        if (info.renderState() instanceof LivingEntityRenderState living && instanceId != null)
-            VanillaPose.apply(living, info.model(), snapshots, getAnimatable().animatedBones(instanceId));
+        if (!(info.renderState() instanceof LivingEntityRenderState living) || instanceId == null) return;
+        Set<String> animated = getAnimatable().animatedBones(instanceId);
+        if (getAnimatable().isStopped(instanceId)) PoseBlend.rest(info.model());
+        VanillaPose.apply(living, info.model(), snapshots, animated);
+        getAnimatable().blend(instanceId).apply(info.model(), snapshots, animated, living.age);
     }
 
     /**

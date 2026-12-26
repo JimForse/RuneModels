@@ -7,6 +7,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.command.CommandSource;
 import net.minecraft.entity.Entity;
 import net.minecraft.text.Text;
+import rw.modden.api.IdleMode;
 import rw.modden.client.api.ClientApi;
 import rw.modden.profile.AnimationSets;
 import rw.modden.profile.Profile;
@@ -43,10 +44,21 @@ public final class LocalCommand {
                                 .suggests((c, builder) -> CommandSource.suggestMatching(AnimationSets.names(), builder))
                                 .executes(c -> apply(c, e -> ClientApi.setAnimationSet(e, getString(c, "set"))))))
                         .then(literal("remove").executes(c -> apply(c, e -> ClientApi.setAnimationSet(e, Profile.NO_ANIMATIONS)))))
+                .then(literal("idle")
+                        .then(literal("timer").executes(c -> idle(c, IdleMode.TIMER)))
+                        .then(literal("loop").executes(c -> idle(c, IdleMode.LOOP)))
+                        .then(literal("default").executes(c -> idle(c, null))))
                 .then(literal("clear").executes(c -> apply(c, e -> {
                     ClientApi.clear(e);
                     return true;
                 })))));
+    }
+
+    private static int idle(CommandContext<FabricClientCommandSource> c, IdleMode mode) {
+        return apply(c, e -> {
+            ClientApi.setIdleMode(e, mode);
+            return true;
+        });
     }
 
     private static int apply(CommandContext<FabricClientCommandSource> c, Predicate<Entity> action) {
