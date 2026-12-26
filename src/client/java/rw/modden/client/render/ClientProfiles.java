@@ -6,18 +6,21 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
+import rw.modden.api.IdleMode;
 import rw.modden.profile.Names;
 import rw.modden.profile.Profile;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.renderer.GeoRenderer;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** "Entity ID -> profile" and "Entity ID -> requested animation" tables */
+/** "Entity ID -> profile", "Entity ID -> requested animation" and "Entity ID -> idle mode" tables */
 public final class ClientProfiles {
     private static final Map<Integer, Profile> PROFILES = new ConcurrentHashMap<>();
     private static final Map<Integer, PlayRequest> PLAYS = new ConcurrentHashMap<>();
+    private static final Map<Integer, IdleMode> IDLES = new ConcurrentHashMap<>();
     private static final Map<EntityType<?>, Optional<Profile>> TYPES = new ConcurrentHashMap<>();
     private static Map<?, ?> typesWith;
 
@@ -67,7 +70,16 @@ public final class ClientProfiles {
     public static void clearAll() {
         PROFILES.clear();
         PLAYS.clear();
+        IDLES.clear();
     }
+
+    /** The idle mode chosen for the entity, or null: the default one */
+    public static IdleMode getIdle(int entityId) { return IDLES.get(entityId); }
+    public static void setIdle(int entityId, IdleMode mode) {
+        if (mode == null) IDLES.remove(entityId);
+        else IDLES.put(entityId, mode);
+    }
+    static Set<Integer> withIdleMode() { return IDLES.keySet(); }
 
     public static PlayRequest getPlay(int entityId) { return PLAYS.get(entityId); }
     public static void putPlay(int entityId, PlayRequest r) { PLAYS.put(entityId, r); }

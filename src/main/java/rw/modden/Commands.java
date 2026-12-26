@@ -10,6 +10,7 @@ import net.minecraft.command.suggestion.SuggestionProviders;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
+import rw.modden.api.IdleMode;
 import rw.modden.api.PlayMode;
 import rw.modden.api.RuneModelsApi;
 import rw.modden.profile.AnimationSets;
@@ -30,7 +31,7 @@ public final class Commands {
     private static final SimpleCommandExceptionType BAD_NAME = new SimpleCommandExceptionType(
             Text.literal("Invalid name: use a-z, 0-9, _ (write other namespaces in quotes: \"mymod:name\")"));
     private static final SimpleCommandExceptionType RESERVED = new SimpleCommandExceptionType(
-            Text.literal("Names starting with \"model.\", \"texture.\" or \"set.\" are reserved"));
+            Text.literal("Names starting with \"model.\", \"texture.\", \"set.\" or \"idle.\" are reserved"));
     private static final SimpleCommandExceptionType NOTHING = new SimpleCommandExceptionType(
             Text.literal("Nothing changed (no targets, or the entity has no model for this action)"));
     /** Computed on the client from its own animation_sets.json, so it also works on a dedicated server */
@@ -63,6 +64,10 @@ public final class Commands {
                                                 .executes(c -> animations(c, getString(c, "set"))))))
                                 .then(literal("remove").then(argument("targets", entities())
                                         .executes(c -> animations(c, Profile.NO_ANIMATIONS)))))
+                        .then(literal("idle").then(argument("targets", entities())
+                                .then(literal("timer").executes(c -> idle(c, IdleMode.TIMER)))
+                                .then(literal("loop").executes(c -> idle(c, IdleMode.LOOP)))
+                                .then(literal("default").executes(c -> idle(c, null)))))
                         .then(literal("clear").then(argument("targets", entities()).executes(Commands::clear)))
                         .then(literal("play").then(argument("targets", entities())
                                 .then(argument("animation", string()).suggests(ANIMATIONS)
@@ -103,6 +108,13 @@ public final class Commands {
         int n = 0;
         for (Entity e: getEntities(c, "targets")) if (RuneModelsApi.setAnimationSet(e, set)) n++;
         return done(c, n, Profile.NO_ANIMATIONS.equals(set)?"Custom animations removed from":"Animation set applied to");
+    }
+
+    /** mode == null means the default one */
+    private static int idle(CommandContext<ServerCommandSource> c, IdleMode mode) throws CommandSyntaxException {
+        int n = 0;
+        for (Entity e: getEntities(c, "targets")) if (RuneModelsApi.setIdleMode(e, mode)) n++;
+        return done(c, n, "Idle mode changed for");
     }
 
     private static int clear(CommandContext<ServerCommandSource> c) throws CommandSyntaxException {
